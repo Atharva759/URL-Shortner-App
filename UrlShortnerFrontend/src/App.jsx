@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import {
   Link2,
   Copy,
@@ -9,6 +9,9 @@ import {
 } from "lucide-react";
 import { Notyf } from "notyf";
 import "notyf/notyf.min.css";
+import { 
+  BrowserRouter,Routes,
+  Route,useParams } from "react-router-dom";
 
 const notyf = new Notyf({
   duration: 3000,
@@ -18,7 +21,7 @@ const notyf = new Notyf({
   },
 });
 
-export default function UrlShortener() {
+function UrlShortener() {
   const [longUrl, setLongUrl] = useState("");
   const [customAlias, setCustomAlias] = useState("");
   const [expiresAt, setExpiresAt] = useState("1M");
@@ -270,5 +273,31 @@ export default function UrlShortener() {
         </div>
       </div>
     </div>
+  );
+}
+
+function RedirectPage() {
+  const { code } = useParams();
+
+  useEffect(() => {
+    const url = `${import.meta.env.VITE_API_BASE_URL}/${code}`
+    window.location.href = url;
+  }, [code]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+      <p className="text-gray-800 font-semibold text-lg">Redirecting...</p>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<UrlShortener />} />
+        <Route path="/:code" element={<RedirectPage />} />
+      </Routes>
+    </BrowserRouter>
   );
 }

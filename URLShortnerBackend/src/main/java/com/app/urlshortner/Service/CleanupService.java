@@ -13,7 +13,7 @@ public class CleanupService {
     public CleanupService(DetailsRepo detailsRepo) {
         this.detailsRepo = detailsRepo;
     }
-    @Scheduled(cron = "0 0 * * * *")
+    @Scheduled(cron = "0 * * * * *")
     @Transactional
     public void cleanupExpiredUrls(){
         detailsRepo.deleteExpired(LocalDateTime.now());
