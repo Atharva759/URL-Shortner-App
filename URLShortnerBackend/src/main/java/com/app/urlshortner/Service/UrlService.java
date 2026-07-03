@@ -3,37 +3,47 @@ package com.app.urlshortner.Service;
 import com.app.urlshortner.Entity.Details;
 import com.app.urlshortner.Repository.DetailsRepo;
 import com.google.common.hash.BloomFilter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
+@RequiredArgsConstructor
 public class UrlService {
 
     private final DetailsRepo detailsRepo;
 
     private final BloomFilter<String> bloomFilter;
 
-    public UrlService(DetailsRepo detailsRepo, BloomFilter<String> bloomFilter) {
-        this.detailsRepo = detailsRepo;
-        this.bloomFilter = bloomFilter;
-    }
+    private final RedisCacheService redisCacheService;
+
 
     private static final String BASE62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 
     public String findUrl(String code) {
+
         if (!bloomFilter.mightContain(code)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "URL not found or expired.");
         }
-        return detailsRepo.findActiveByCode(code, LocalDateTime.now())
-                .map(Details::getOriginalUrl)
+
+        String cacheKey = "url:"+code;
+        String cacheUrl = (String) redisCacheService.get(cacheKey);
+        if(cacheUrl!=null){
+            return cacheUrl;
+        }
+        Details details = detailsRepo.findActiveByCode(code, LocalDateTime.now())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "URL not found or expired."));
+        String originalUrl = details.getOriginalUrl();
+        redisCacheService.save(cacheKey,originalUrl,Duration.ofMinutes(2));
+        return originalUrl;
     }
 
 
@@ -59,6 +69,7 @@ public class UrlService {
                 .build();
         detailsRepo.save(details);
         bloomFilter.put(code);
+        redisCacheService.save("url:"+code,OriginalUrl,Duration.ofMinutes(2));
         return code;
     }
 
